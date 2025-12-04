@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Geometry Pro Mobile</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #1e293b;
+            --accent: #f59e0b;
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --text: #334155;
+            --nav-height: 60px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            height: 100dvh;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); z-index: 150; display: none;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .sidebar-overlay.active { display: block; opacity: 1; }
+
+        .sidebar {
+            position: fixed; top: 0; left: 0; bottom: 0; width: 280px;
+            background-color: var(--secondary); color: white;
+            display: flex; flex-direction: column; padding: 20px;
+            transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 200;
+        }
+        .sidebar.active { transform: translateX(0); }
+        .brand { font-size: 1.4rem; font-weight: bold; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; color: white;}
+        .history-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .history-item { background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+        .history-item:active { background: rgba(255,255,255,0.15); }
+        .history-query { font-weight: 500; color: #e2e8f0; }
+
+        /* --- HEADER --- */
+        .header {
+            height: var(--nav-height); background: var(--card-bg);
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); z-index: 10;
+        }
+        .menu-btn, .settings-btn { background: none; border: none; font-size: 1.2rem; padding: 10px; color: var(--text); }
+        .app-title { font-size: 1.1rem; font-weight: 600; color: var(--secondary); }
+
+        /* --- CONTENT --- */
+        .main-scroll {
+            flex: 1; overflow-y: auto; padding: 15px;
+            display: flex; flex-direction: column; padding-bottom: 100px; 
+        }
+
+        .result-card {
+            background: var(--card-bg); border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            padding: 5px; min-height: 60%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            overflow: hidden; position: relative;
+        }
+
+        #wolframImage { max-width: 100%; height: auto; border-radius: 12px; display: none; }
+
+        .placeholder-content { text-align: center; padding: 20px; color: #94a3b8; }
+        .placeholder-icon { font-size: 3rem; margin-bottom: 15px; color: #cbd5e1; }
+
+        /* Error Box */
+        .error-box {
+            color: #ef4444; text-align: center; display: none;
+            padding: 20px; background: #fef2f2; border-radius: 12px;
+            border: 1px solid #fee2e2; width: 90%;
+        }
+        .error-btn {
+            margin-top: 10px; background: #ef4444; color: white;
+            border: none; padding: 8px 16px; border-radius: 6px; font-size: 0.9rem; cursor: pointer;
+        }
+
+        /* --- INPUT BAR --- */
+        .input-bar {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: var(--card-bg); padding: 10px 15px;
+            border-top: 1px solid #e2e8f0; display: flex; gap: 10px; align-items: center;
+            z-index: 20; padding-bottom: max(10px, env(safe-area-inset-bottom)); 
+        }
+
+        .mic-btn {
+            width: 48px; height: 48px; border-radius: 50%;
+            background: var(--primary); color: white; border: none; font-size: 1.2rem;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .mic-btn.listening { background: #ef4444; animation: pulse 1.5s infinite; }
+        .text-input {
+            flex: 1; height: 45px; background: #f8fafc; border: 1px solid #e2e8f0;
+            border-radius: 25px; padding: 0 20px; font-size: 16px; outline: none;
+        }
+        .send-btn { background: none; border: none; color: var(--primary); font-size: 1.3rem; padding: 10px; }
+
+        /* --- MODAL --- */
+        .loader {
+            border: 4px solid #f3f3f3; border-top: 4px solid var(--primary);
+            border-radius: 50%; width: 35px; height: 35px;
+            animation: spin 1s linear infinite; display: none;
+        }
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center;
+            z-index: 1000; display: none; backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: white; padding: 25px; border-radius: 20px; width: 85%; max-width: 350px; text-align: center;
+        }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- API Key Modal -->
+    <div id="keyModal" class="modal">
+        <div class="modal-content">
+            <h3><i class="fas fa-key"></i> Setup AppID</h3>
+            <p style="font-size:0.9rem; color:#64748b;">Paste your Wolfram Alpha AppID.</p>
+            <input type="text" id="apiKeyInput" class="text-input" placeholder="XXXXXX-YYYYYY" style="width: 100%; margin: 15px 0; border-radius: 8px;">
+            <div id="keyError" style="color:red; font-size:0.8rem; margin-bottom:10px; display:none;">Invalid Key</div>
+            
+            <button class="mic-btn" id="saveKeyBtn" style="width:100%; border-radius:10px;" onclick="validateAndSaveKey()">Save & Connect</button>
+            
+            <button class="error-btn" style="width:100%; margin-top:10px; background:#94a3b8;" onclick="resetAppId()">Reset / Clear Key</button>
+            
+            <div style="margin-top:15px; font-size:0.8rem;">
+                <a href="#" onclick="openWolframPortal()" style="color:var(--primary);">Get a free AppID here</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-overlay" onclick="closeSidebar()"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="brand">
+            <i class="fas fa-shapes"></i> GeoMath
+            <button onclick="closeSidebar()" style="margin-left:auto; background:none; border:none; color:white;"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="history-list" id="historyList"></div>
+    </div>
+
+    <div class="header">
+        <button class="menu-btn" onclick="openSidebar()"><i class="fas fa-bars"></i></button>
+        <span class="app-title">Workspace</span>
+        <button class="settings-btn" onclick="showKeyModal()"><i class="fas fa-cog"></i></button>
+    </div>
+
+    <div class="main-scroll">
+        <div class="result-card">
+            <div class="loader" id="loader"></div>
+            
+            <div id="placeholder" class="placeholder-content">
+                <i class="fas fa-cube placeholder-icon"></i>
+                <p><strong>Geometry Pro</strong></p>
+                <p style="font-size:0.9rem;">Try asking:<br>"Surface area of a cylinder"</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="error-box">
+                <i class="fas fa-exclamation-triangle" style="font-size: 2rem; margin-bottom: 10px;"></i>
+                <p style="font-weight:bold;">Wolfram Rejected Request</p>
+                <p id="errorMsg" style="font-size:0.9rem;">Likely cause: Invalid AppID</p>
+                <button class="error-btn" onclick="showKeyModal()">Check AppID</button>
+            </div>
+            
+            <img id="wolframImage" alt="Result">
+        </div>
+    </div>
+
+    <div class="input-bar">
+        <button class="mic-btn" id="micBtn" onclick="toggleVoice()"><i class="fas fa-microphone"></i></button>
+        <input type="text" class="text-input" id="textInput" placeholder="Ask a question..." onkeypress="handleEnter(event)">
+        <button class="send-btn" onclick="processInput()"><i class="fas fa-paper-plane"></i></button>
+    </div>
+
+    <script>
+        const synth = window.speechSynthesis;
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        let isListening = false;
+
+        window.onload = function() {
+            if(!localStorage.getItem("wolframAppID")) showKeyModal();
+            else document.getElementById('apiKeyInput').value = localStorage.getItem("wolframAppID");
+            setupVoice();
+        };
+
+        function showKeyModal() { 
+            document.getElementById('keyModal').style.display = 'flex'; 
+            document.getElementById('keyError').style.display = 'none';
+        }
+
+        function resetAppId() {
+            localStorage.removeItem("wolframAppID");
+            document.getElementById('apiKeyInput').value = "";
+            alert("Key Cleared. Please enter a valid one.");
+        }
+        
+        function openWolframPortal() {
+            window.open('https://developer.wolframalpha.com/portal/myapps', '_blank');
+        }
+
+        async function validateAndSaveKey() {
+            // Stronger input cleaning
+            let input = document.getElementById('apiKeyInput').value.trim();
+            // Remove any invisible characters copied by accident
+            input = input.replace(/[\u200B-\u200D\uFEFF]/g, '');
+
+            const btn = document.getElementById('saveKeyBtn');
+            const errorDiv = document.getElementById('keyError');
+            
+            if (!input) return;
+
+            if (input.includes(" ")) {
+                errorDiv.innerText = "Key contains spaces. Check carefully.";
+                errorDiv.style.display = 'block';
+                return;
+            }
+
+            btn.innerText = "Verifying...";
+            btn.disabled = true;
+
+            const testUrl = `https://api.wolframalpha.com/v1/result?appid=${input}&i=2%2B2`;
+            const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(testUrl)}`;
+
+            try {
+                const res = await fetch(proxy);
+                if (res.status === 403 || res.status === 401 || (await res.text()).includes("Invalid AppID")) {
+                    throw new Error("Invalid AppID");
+                }
+                
+                localStorage.setItem("wolframAppID", input);
+                document.getElementById('keyModal').style.display = 'none';
+                alert("Key Verified!");
+                
+            } catch (e) {
+                errorDiv.innerText = "Invalid AppID. Rejected by Wolfram.";
+                errorDiv.style.display = 'block';
+            } finally {
+                btn.innerText = "Save & Connect";
+                btn.disabled = false;
+            }
+        }
+
+        function openSidebar() {
+            document.getElementById('sidebar').classList.add('active');
+            document.querySelector('.sidebar-overlay').classList.add('active');
+        }
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.remove('active');
+            document.querySelector('.sidebar-overlay').classList.remove('active');
+        }
+
+        function setupVoice() {
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.lang = 'en-US';
+                recognition.continuous = false;
+                recognition.onstart = () => {
+                    isListening = true;
+                    document.getElementById('micBtn').classList.add('listening');
+                    document.getElementById('textInput').placeholder = "Listening...";
+                };
+                recognition.onend = () => {
+                    isListening = false;
+                    document.getElementById('micBtn').classList.remove('listening');
+                    document.getElementById('textInput').placeholder = "Ask a question...";
+                };
+                recognition.onresult = (event) => {
+                    document.getElementById('textInput').value = event.results[0][0].transcript;
+                    processInput();
+                };
+            }
+        }
+
+        function toggleVoice() {
+            if (!SpeechRecognition) return alert("Voice requires Chrome/Safari.");
+            if (isListening) recognition.stop(); else recognition.start();
+        }
+
+        function handleEnter(e) { if (e.key === 'Enter') processInput(); }
+
+        async function processInput() {
+            const query = document.getElementById('textInput').value.trim();
+            if (!query) return;
+            document.getElementById('textInput').blur();
+
+            const appId = localStorage.getItem("wolframAppID");
+            if (!appId) return showKeyModal();
+
+            // Reset UI
+            const loader = document.getElementById('loader');
+            const placeholder = document.getElementById('placeholder');
+            const img = document.getElementById('wolframImage');
+            const errorState = document.getElementById('errorState');
+
+            loader.style.display = 'block';
+            placeholder.style.display = 'none';
+            img.style.display = 'none';
+            errorState.style.display = 'none';
+
+            const encodedQ = encodeURIComponent(query);
+            const imgUrl = `https://api.wolframalpha.com/v1/simple?appid=${appId}&i=${encodedQ}&background=white&layout=labelbar&width=800&fontsize=20`;
+
+            // Image Load Logic
+            img.onload = () => {
+                loader.style.display = 'none';
+                img.style.display = 'block';
+                addToHistory(query);
+            };
+            
+            img.onerror = () => {
+                loader.style.display = 'none';
+                errorState.style.display = 'block';
+                document.getElementById('errorMsg').innerText = "1. AppID might be invalid/expired.\n2. Query might be too complex.";
+            };
+            
+            img.src = imgUrl;
+
+            // Audio Logic
+            try {
+                const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.wolframalpha.com/v1/result?appid=${appId}&i=${encodedQ}`)}&t=${Date.now()}`;
+                const res = await fetch(proxy);
+                const text = await res.text();
+                if (res.ok && !text.includes("did not understand")) speak(text);
+            } catch (e) { console.log("Audio failed (Proxy/Net)"); }
+        }
+
+        function speak(text) {
+            synth.cancel();
+            let clean = text.replace("|", "").replace("approx", "approximately");
+            if(clean.length > 200) clean = "Here is the result.";
+            synth.speak(new SpeechSynthesisUtterance(clean));
+        }
+
+        function addToHistory(query) {
+            const list = document.getElementById('historyList');
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.innerText = query;
+            item.onclick = () => {
+                document.getElementById('textInput').value = query;
+                closeSidebar();
+                processInput();
+            };
+            list.prepend(item);
+        }
+    </script>
+</body>
+</html>
